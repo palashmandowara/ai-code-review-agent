@@ -64,3 +64,14 @@ def test_zero_length_hunk_followed_by_another_file():
             'diff --git a/b.py b/b.py\n--- a/b.py\n+++ b/b.py\n'
             '@@ -0,0 +1 @@\n+second\n')
     assert changed_lines(diff) == {"a.py": {1}, "b.py": {1}}
+
+
+def test_finding_must_not_cross_unchanged_lines():
+    from review_agent.core import validate_findings
+
+    diff = 'diff --git a/x.py b/x.py\n+++ b/x.py\n@@ -1 +1,3 @@\n+first\n context\n+last\n'
+    issue = {"file_path": "x.py", "line_start": 1, "line_end": 3, "title": "Example",
+             "severity": "low", "category": "correctness", "explanation": "Example", "evidence": "first"}
+    metadata = {}
+    assert validate_findings([issue], diff, metadata) == []
+    assert metadata["rejected_details"][0]["reason"] == "range_includes_unchanged_lines"

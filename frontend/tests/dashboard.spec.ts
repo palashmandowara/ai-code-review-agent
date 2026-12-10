@@ -65,3 +65,28 @@ test("mobile dashboard stays within viewport", async ({ page }) => {
     ),
   ).toBeTruthy();
 });
+
+test("an unconfirmed GitHub post has a receipt-only recheck", async ({ page }) => {
+  const record = {
+    id: "github-42", title: "example/reporting #15", source: "github", status: "failed", approach: "plain",
+    created_at: "2026-12-10T00:00:00Z", duration_ms: 200, findings: [], finding_count: 0,
+    metadata: { publication: "unconfirmed" }, error: "GitHub posting could not be confirmed.",
+  };
+  let checks = 0;
+  await page.route("**/api/dashboard/runs", async route => route.fulfill({ json: [record] }));
+  await page.route("**/api/dashboard/runs/github-42", async route => route.fulfill({ json: record }));
+  await page.route("**/api/dashboard/runs/github-42/retry", async route => {
+    expect(route.request().method()).toBe("POST");
+    checks += 1;
+    await route.fulfill({ status: 202, json: { ...record, status: "completed", error: null,
+                                              metadata: { publication: "confirmed", github_review_id: 91 } } });
+  });
+  await page.goto("/");
+  await page.getByLabel("Dashboard access token").fill("browser-test-token");
+  await page.getByRole("button", { name: "Connect workspace" }).click();
+  await page.getByRole("button", { name: "Open example/reporting #15", exact: true }).click();
+  await expect(page.getByText("GitHub posting unconfirmed · no automatic repost")).toBeVisible();
+  await page.getByRole("button", { name: "Recheck GitHub" }).click();
+  await expect(page.getByText("GitHub posting confirmed")).toBeVisible();
+  expect(checks).toBe(1);
+});

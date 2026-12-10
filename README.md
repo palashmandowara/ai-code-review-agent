@@ -1,7 +1,7 @@
 # AI Code Review Agent
 
 A GitHub-integrated reviewer that checks pull request diffs for concrete bugs, validates
-structured findings, and posts inline comments. A React dashboard shows review history,
+structured findings, and can post inline comments when enabled. A React dashboard shows review history,
 findings, and queued manual diff reviews. An evaluation harness measures results without
 pretending that a correct line number proves a correct bug report.
 
@@ -10,9 +10,9 @@ durable SQL outbox → Redis/RQ worker → model finding validation → inline p
 comment → dashboard history. The repository includes a deterministic demo, a real-model
 integration path, and an end-to-end GitHub App verification record.
 
-**Status:** working portfolio MVP under active hardening. The six-case model pilot is
-exploratory, not a general accuracy benchmark. Public hosting and current remote CI must
-be verified separately. See [release status](docs/release-status.md).
+**Status:** ready for a private, dashboard-only pilot on trusted repositories. GitHub comments
+are opt-in. The six-case model pilot is exploratory, not a general accuracy benchmark.
+See [release status](docs/release-status.md).
 
 **Live integration verified:** a fresh draft PR in the test repository was reviewed by the
 installed GitHub App; the model identified an unconditional delete-permission bug, the App
@@ -37,7 +37,8 @@ inline feedback. The dashboard makes review results and failures inspectable.
 - Reviews changed lines using plain prompting, repository context, or context plus Ruff.
 - Receives signed GitHub App webhooks, persists jobs before acknowledging, and processes
   them with Redis/RQ outside the HTTP request.
-- Rechecks the PR head before publishing and uses review markers to reduce duplicates.
+- Rechecks both PR commits before publishing. If a comment may have landed but its receipt
+  was lost, the worker can look it up without sending again.
 - Shows history, evidence, severity, and available diffs in a responsive dashboard.
 - Accepts manual diffs without writing anything to GitHub; failed runs can be retried.
 - Provides reproducible fixture checks and a separate human-adjudicated evaluation step.
@@ -60,9 +61,9 @@ flowchart TD
   D --> U
 ```
 
-Manual reviews return findings to the dashboard; only GitHub-triggered reviews publish
-comments. Before publishing, the worker checks that the PR is still open and its head
-commit has not changed.
+Manual reviews never post comments. The GitHub App also starts in dashboard-only mode.
+If comments are enabled, the worker checks that the PR is open and that both its base
+and head still match. Findings remain visible if posting could not be confirmed.
 
 | Configuration | Input | Purpose |
 | --- | --- | --- |
@@ -117,18 +118,21 @@ estimates. Empty prices mean **unconfigured**, not free inference.
 
 ## Connect a GitHub App
 
-1. Create an App with **Contents: read** and **Pull requests: read/write** permissions.
+1. Create an App with **Contents: read** and **Pull requests: read** permissions. Grant pull
+   request write access only if you intend to enable comments.
 2. Subscribe to pull request events and install it on your test repository.
 3. Host the API behind HTTPS; set the webhook URL to `/webhooks/github`.
 4. Set `GITHUB_WEBHOOK_SECRET`, `GITHUB_APP_ID`, and `GITHUB_PRIVATE_KEY` in the server
    environment. PEM keys may use escaped newlines.
-5. Open/update a PR, inspect the bot's inline comments, then inspect the same run in the
-   dashboard. Set `REVIEW_APPROACH` to `plain`, `context`, or `tool`.
+5. Open or update a PR and check the dashboard. Set `REVIEW_APPROACH` to `plain`,
+   `context`, or `tool`. When you are ready to post comments, grant write access, set
+   `GITHUB_PUBLICATION_MODE=comment`, and recreate the app services.
 
 New App runs retain bounded diffs for dashboard inspection. Historical runs without saved
 diffs link back to GitHub. The optional `Live AI review` Actions workflow runs independently
-and does **not** populate the dashboard database. It uses trusted base-branch code and
-never checks out submitted PR code.
+and does **not** populate the dashboard database or use the App's durable posting ledger.
+It runs only when the repository variable `ENABLE_LIVE_REVIEW` is set to `true`. Use only
+one posting path per repo.
 
 ## Development
 

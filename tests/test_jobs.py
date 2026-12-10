@@ -19,6 +19,7 @@ def environment(monkeypatch, tmp_path):
     monkeypatch.setenv("DASHBOARD_TOKEN", "test")
     monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", "webhook-test")
     monkeypatch.setenv("REVIEW_MODE", "demo")
+    monkeypatch.setenv("GITHUB_PUBLICATION_MODE", "comment")
     redis = fakeredis.FakeRedis()
     monkeypatch.setattr(jobs, "connection", lambda: redis)
     return TestClient(app), redis
@@ -104,9 +105,10 @@ def test_webhook_to_queue_worker_comment_and_dashboard(environment, monkeypatch)
     async def request(token, method, path, **kwargs):
         if method == "POST":
             posted.append(kwargs["json"])
+            return Response({"id": 12, "commit_id": "a" * 40})
         if path.endswith("/reviews"):
             return Response([])
-        return Response({"head": {"sha": "a" * 40}, "state": "open"})
+        return Response({"head": {"sha": "a" * 40}, "base": {"sha": "b" * 40}, "state": "open"})
 
     monkeypatch.setattr(github, "installation_token", token)
     monkeypatch.setattr(github, "github_request", request)

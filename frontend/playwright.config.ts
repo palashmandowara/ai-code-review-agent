@@ -7,6 +7,7 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:8765",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH },
   },
   webServer: {
     command: "python ../scripts/e2e_server.py",

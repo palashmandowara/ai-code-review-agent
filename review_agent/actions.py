@@ -4,7 +4,7 @@ import json
 import os
 
 from .core import review
-from .github import github_request, review_exists
+from .github import github_request, pull_snapshot, review_comments, review_exists
 
 
 async def run() -> str:
@@ -18,7 +18,8 @@ async def run() -> str:
     marker = f"<!-- review-agent:{repository}:{number}:{expected_sha}:plain -->"
 
     current = (await github_request(token, "GET", path)).json()
-    if current["head"]["sha"] != expected_sha or current["state"] != "open":
+    snapshot = pull_snapshot(current)
+    if snapshot[1] != expected_sha or not snapshot[0] or current["state"] != "open":
         return "Skipped stale or closed pull request"
     if await review_exists(token, path, marker):
         return "Review already posted for this commit"
@@ -28,14 +29,14 @@ async def run() -> str:
         return "Skipped pull request: diff exceeds 30000 characters"
     metadata = {}
     findings = await review(diff, "plain", metadata=metadata)
+    if not findings:
+        return "No findings; nothing posted"
     current = (await github_request(token, "GET", path)).json()
-    if current["head"]["sha"] != expected_sha or current["state"] != "open":
+    if pull_snapshot(current) != snapshot or current["state"] != "open":
         return "Skipped pull request updated during review"
     if await review_exists(token, path, marker):
         return "Review already posted for this commit"
-    comments = [{"path": f.file_path, "line": f.line_start, "side": "RIGHT",
-                 "body": f"**{f.title}** ({f.severity})\n\n{f.explanation}\n\nEvidence: {f.evidence}"}
-                for f in findings]
+    comments = review_comments(findings)
     await github_request(token, "POST", f"{path}/reviews", json={
         "commit_id": expected_sha, "event": "COMMENT", "body": marker, "comments": comments})
     return f"Posted review with {len(comments)} findings; model={metadata.get('model', 'unknown')}"

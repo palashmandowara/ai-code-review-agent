@@ -1,8 +1,17 @@
-# Release status — 7 November 2026
+# Release evidence
 
 This is an evidence ledger, not a production-readiness claim.
 
-## Windows Compose acceptance update
+## Private-pilot hardening — 10 December 2026
+
+The GitHub App defaults to dashboard-only. Before the optional comment, it checks both
+PR commits and stores the complete validated findings and an opaque receipt marker.
+A lost response leaves the run unconfirmed with an explicit read-only recheck. A late
+receipt can confirm the same attempt without running the model or posting twice.
+The browser, API tests and a simulated lost response exercise that flow. These tests
+do not constitute a new live GitHub App test, hosted deployment, or model accuracy result.
+
+## Historical Windows Compose acceptance — 7 November 2026
 
 On 7 November 2026, the ZIP checkout was run locally with Docker Desktop. Compose
 built and became ready; an authenticated manual demo was queued, completed with the
@@ -21,7 +30,7 @@ dashboard record. The PR remains an unmerged draft. The temporary HTTPS tunnel w
 after the test.
 
 The owner reported an account billing issue preventing GitHub Actions jobs from starting.
-This remains unresolved; no billing settings were changed and remote CI is not green.
+No billing settings were changed during that historical run. See GitHub Actions for current CI.
 
 | Area | Evidence | Status |
 | --- | --- | --- |

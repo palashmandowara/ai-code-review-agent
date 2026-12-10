@@ -22,6 +22,7 @@ def test_worker_does_not_review_or_publish_unsupported_run(monkeypatch, tmp_path
         assert method == "GET"
         return SimpleNamespace(text="x" * 30001, json=lambda: {
             "head": {"sha": "new" if scenario == "stale" else "original"},
+            "base": {"sha": "base"},
             "state": "closed" if scenario == "closed" else "open"})
 
     async def unexpected(*args, **kwargs):

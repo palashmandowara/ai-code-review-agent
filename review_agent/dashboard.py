@@ -35,6 +35,8 @@ class ManualRequest(BaseModel):
 def serialize(run):
     manual = isinstance(run, ManualRun)
     data = run.data if manual else {}
+    github_metadata = {} if manual else (run.model_metadata or {})
+    publication = github_metadata.get("publication")
     findings = data.get("findings", []) if manual else [f.data for f in run.findings]
     return {"id": f"{'manual' if manual else 'github'}-{run.id}",
             "title": run.title if manual else f"{run.repository} #{run.pr_number}",
@@ -42,10 +44,12 @@ def serialize(run):
             "approach": run.approach, "created_at": run.created_at.replace(tzinfo=timezone.utc).isoformat(),
             "duration_ms": data.get("duration_ms") if manual else run.duration_ms,
             "metadata": (data.get("metadata", {}) if manual else
-                         {k: v for k, v in (run.model_metadata or {}).items() if k != "diff"}),
+                         {k: v for k, v in github_metadata.items() if k != "diff" and not k.startswith("_")}),
             "findings": findings, "diff": data.get("diff") if manual else (run.model_metadata or {}).get("diff"),
-            "error": ("Review failed. Check the provider configuration."
-                      if run.status == "failed" else None),
+            "error": (
+                ("GitHub posting could not be confirmed. Rechecking will not post again."
+                 if publication == "unconfirmed" else "Review failed. Check the provider configuration.")
+                if run.status == "failed" else None),
             "url": None if manual else f"https://github.com/{run.repository}/pull/{run.pr_number}"}
 
 

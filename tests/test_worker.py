@@ -14,6 +14,7 @@ def test_worker_posts_once_and_records_results(tmp_path, monkeypatch, approach):
     sessions = sessionmaker(engine, expire_on_commit=False)
     monkeypatch.setattr(storage, "session_factory", lambda: sessions)
     monkeypatch.setenv("GITHUB_APP_ID", "1")
+    monkeypatch.setenv("GITHUB_PUBLICATION_MODE", "comment")
     with sessions() as db:
         run = storage.ReviewRun(delivery_id="delivery", installation_id=17,
             repository="owner/repo", pr_number=1, head_sha="sha", approach=approach)
@@ -31,12 +32,12 @@ def test_worker_posts_once_and_records_results(tmp_path, monkeypatch, approach):
     async def request(token, method, path, **kwargs):
         if method == "POST":
             posted.append(kwargs["json"])
-            return SimpleNamespace(json=lambda: {})
+            return SimpleNamespace(json=lambda: {"id": 12, "commit_id": "sha"})
         if path.endswith("/reviews"):
             return SimpleNamespace(json=lambda: [])
         if kwargs.get("accept") == "application/vnd.github.diff":
             return SimpleNamespace(text=diff)
-        return SimpleNamespace(json=lambda: {"head": {"sha": "sha"}})
+        return SimpleNamespace(json=lambda: {"head": {"sha": "sha"}, "base": {"sha": "base"}, "state": "open"})
 
     async def context(*args, **kwargs):
         return "FILE a.py\nnew", "[]"

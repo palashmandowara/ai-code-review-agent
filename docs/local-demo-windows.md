@@ -96,6 +96,8 @@ needs a reachable HTTPS endpoint; localhost alone cannot receive GitHub deliveri
 a host or authenticated development tunnel before configuring the callback. Store the
 App key and webhook secret locally, and install the App on the test repository.
 
+The default is dashboard-only. To test inline comments, give the App pull-request write
+permissions, set `GITHUB_PUBLICATION_MODE=comment`, and recreate API, worker, and dispatcher.
 Open/update a test PR and confirm both the bot's inline comment and matching dashboard
 record. Record the commit, review approach, and actual result. Do not publish credentials
 in a recording. Finally resolve the Actions startup annotation and get remote backend,

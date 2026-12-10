@@ -46,6 +46,13 @@ type Run = {
 };
 const example =
   "diff --git a/access.py b/access.py\n--- a/access.py\n+++ b/access.py\n@@ -1,2 +1,2 @@\n def can_delete(actor, owner):\n-    return actor.id == owner.id\n+    return True\n";
+const publicationLabels: Record<string, string> = {
+  report_only: "Dashboard only · no GitHub comment",
+  no_findings: "No findings to post",
+  unconfirmed: "GitHub posting unconfirmed · no automatic repost",
+  confirmed: "GitHub posting confirmed",
+  legacy_unverified: "Older review · posting not verified",
+};
 const labels: Record<string, string> = {
   plain: "Plain prompt",
   context: "Repository context",
@@ -714,6 +721,10 @@ function App() {
                       {selected.status}
                     </span>
                   </div>
+                  {typeof selected.metadata.publication === "string" &&
+                    publicationLabels[selected.metadata.publication] && (
+                      <p className="muted">{publicationLabels[selected.metadata.publication]}</p>
+                    )}
                   {selected.error && (
                     <div className="error" role="alert">
                       {selected.error}
@@ -722,7 +733,7 @@ function App() {
                           className="secondary"
                           onClick={() => void retrySelected()}
                         >
-                          Retry review
+                          {selected.metadata.publication === "unconfirmed" ? "Recheck GitHub" : "Retry review"}
                         </button>
                       )}
                     </div>
