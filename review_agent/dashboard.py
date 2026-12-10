@@ -41,6 +41,7 @@ def serialize(run):
     return {"id": f"{'manual' if manual else 'github'}-{run.id}",
             "title": run.title if manual else f"{run.repository} #{run.pr_number}",
             "source": "manual" if manual else "github", "status": run.status,
+            "head_sha": None if manual else run.head_sha,
             "approach": run.approach, "created_at": run.created_at.replace(tzinfo=timezone.utc).isoformat(),
             "duration_ms": data.get("duration_ms") if manual else run.duration_ms,
             "metadata": (data.get("metadata", {}) if manual else

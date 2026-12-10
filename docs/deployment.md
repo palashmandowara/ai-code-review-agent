@@ -57,3 +57,33 @@ on a deployment you want to keep; that removes persistent volumes.
 Back up the database. Build the new image, then recreate API, dispatcher, and worker together.
 Posting state uses existing review metadata; no schema change is required. Upgrades default
 to dashboard-only unless you explicitly opt in to comments.
+
+## Verify a real App and model on a private draft
+
+Use a private test repository already installed on the test App. Open a draft containing
+only the new file `acceptance/invoice_total.py`, with a function named
+`invoice_total_cents(unit_price_cents, quantity)` whose sixth line incorrectly returns
+`unit_price_cents + quantity`. This is synthetic data; never merge the fixture.
+Keep any provider key, GitHub App key, and webhook secret in the host environment.
+
+With a reachable GitHub webhook and a worker using `REVIEW_MODE=model`, open the fresh
+draft or redeliver its opened event. Run this from the configured API container, replacing
+the repository, PR number, and installation ID:
+
+```sh
+docker compose exec -T api python -m review_agent.live_acceptance OWNER/PRIVATE-TEST-REPO 3 --installation-id INSTALLATION_ID
+```
+
+The check requires the exact draft head, a stored real-model result on the expected
+line, and no GitHub comment in dashboard-only mode. It does not infer webhook transport
+from dashboard state alone: corroborate the delivery in the App's recent-deliveries page.
+
+If the tunnel is unavailable, add `--submit-local`. This submits the signed fixture event
+to localhost after verifying the real private PR. The real model and GitHub reads are
+still required; this path does **not** prove GitHub reached the public webhook.
+
+To test inline posting, use a fresh fixture head, set `GITHUB_PUBLICATION_MODE=comment`
+and grant the test App pull-request write permission. Add `--expect-comment` to also verify
+the actual review ID, head commit, and inline comment at the fixture line. Do not run
+both stages on the same head; review jobs are deduplicated. A pass is end-to-end acceptance
+for one synthetic case, not a model accuracy benchmark.
