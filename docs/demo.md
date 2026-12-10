@@ -1,29 +1,7 @@
-# Five-minute portfolio demo
+# Five-minute walkthrough
 
-1. Explain the product: a PR reviewer that reports supported defects, plus a benchmark that
-   measures review quality. It does not merge or execute submitted code.
-2. Show the architecture: signed webhook, SQL outbox, Redis/RQ worker, structured findings,
-   validation, GitHub comment, and stored dashboard result.
-3. Start the Docker demo. Submit the provided authorization diff and point out the **demo**
-   label. Explain that this deterministic rule proves plumbing, not AI performance.
-4. With model credentials configured, review a separate diff and inspect the evidence.
-   For an end-to-end GitHub demonstration, open a PR in the test repository and show the
-   corresponding App bot comment and dashboard record. Do not claim a live run until it happened.
-5. Show tests, verified development cases, the six-case pilot, and the human adjudication
-   workflow. Explain the small sample, reconstructed context, and need for held-out data.
-
-## Accurate resume wording
-
-**Visibility update:** The project repository is now public; the separate test repository
-remains private. The private-repository statement below describes the earlier status.
-
-- Built a GitHub-integrated code review service with signed webhooks, background processing,
-  structured LLM findings, and inline PR comments.
-- Developed a React/TypeScript dashboard for review history, evidence inspection, and queued
-  manual reviews, with authenticated APIs and durable SQL-to-Redis job delivery.
-- Implemented three review configurations and an evaluation harness with reproducible
-  fixtures, failure reporting, and human-adjudicated precision/recall scoring.
-
-Only add deployment or accuracy figures after collecting the corresponding evidence.
-The project repository is public; the separate test repository is private. Review any video
-or screenshots for secrets and private test data before sharing them.
+1. Start the [local Docker demo](../README.md#try-it-locally), or watch the [short recording](media/ai-code-review-demo.mp4) first.
+2. Sign in to the dashboard. Select **New review → Load example → Run review**. Watch the queued run complete, then open its supporting evidence. Point out the demo label: this sample uses a deterministic rule.
+3. Open the [architecture diagram](architecture.md). Trace how an accepted job reaches the worker, and how the worker validates added-line locations. Explain the opt-in posting path and what **Recheck GitHub** does when a comment might already have landed.
+4. For the history of actual model use, open the [release evidence](release-status.md). The earlier live App run and the currently tested workflow have different evidence. Keep the private test repository and credentials out of a public walkthrough.
+5. Show the [evaluation protocol](evaluation.md). The repository distinguishes agreement on a line location from a human judgment of whether the reviewer explained the actual defect. The six-case pilot does not measure general accuracy.

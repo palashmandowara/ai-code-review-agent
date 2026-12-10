@@ -1,144 +1,60 @@
 # AI Code Review Agent
 
-A GitHub-integrated reviewer that checks pull request diffs for concrete bugs, validates
-structured findings, and can post inline comments when enabled. A React dashboard shows review history,
-findings, and queued manual diff reviews. An evaluation harness measures results without
-pretending that a correct line number proves a correct bug report.
+Review a GitHub pull request or a pasted diff. The agent reports findings with a file, added line, and supporting evidence. The dashboard keeps review history and failures visible. Inline GitHub comments are opt-in.
 
-This is a portfolio project demonstrating a complete review pipeline: GitHub webhook →
-durable SQL outbox → Redis/RQ worker → model finding validation → inline pull-request
-comment → dashboard history. The repository includes a deterministic demo, a real-model
-integration path, and an end-to-end GitHub App verification record.
+[![CI](https://github.com/palashmandowara/ai-code-review-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/palashmandowara/ai-code-review-agent/actions/workflows/ci.yml)
 
-**Status:** ready for a private, dashboard-only pilot on trusted repositories. GitHub comments
-are opt-in. The six-case model pilot is exploratory, not a general accuracy benchmark.
-See [release status](docs/release-status.md).
+**[Watch the 17-second dashboard demo](docs/media/ai-code-review-demo.mp4)** · [Read the architecture](docs/architecture.md) · [See what’s verified](docs/release-status.md)
 
-**Live integration verified:** a fresh draft PR in the test repository was reviewed by the
-installed GitHub App; the model identified an unconditional delete-permission bug, the App
-posted an inline comment on the changed line, and the dashboard stored the matching review.
-The test PR remains open and unmerged.
+## Try it locally
 
-**Watch the [17-second dashboard demo](docs/media/ai-code-review-demo.mp4)** (download or open the MP4). It uses the offline deterministic example, not a live AI review. A real-model GitHub App test is described in the [release status](docs/release-status.md).
-
-## Project at a glance
-
-**Python · FastAPI · React · TypeScript · PostgreSQL · Redis/RQ · Docker · GitHub App**
-
-Built to help a developer inspect a pull request: the service turns a diff into structured
-bug reports with file/line references and evidence, validates their locations, and publishes
-inline feedback. The dashboard makes review results and failures inspectable.
-
-**Reviewer shortcuts:** [Architecture](docs/architecture.md) · [Five-minute demo](docs/demo.md) ·
-[Evaluation](docs/evaluation.md) · [Validation and release status](docs/release-status.md)
-
-## What it does
-
-- Reviews changed lines using plain prompting, repository context, or context plus Ruff.
-- Receives signed GitHub App webhooks, persists jobs before acknowledging, and processes
-  them with Redis/RQ outside the HTTP request.
-- Rechecks both PR commits before publishing. If a comment may have landed but its receipt
-  was lost, the worker can look it up without sending again.
-- Shows history, evidence, severity, and available diffs in a responsive dashboard.
-- Accepts manual diffs without writing anything to GitHub; failed runs can be retried.
-- Provides reproducible fixture checks and a separate human-adjudicated evaluation step.
-
-It does not autonomously fix code, merge PRs, or guarantee bug detection. Repository
-retrieval is a bounded filename heuristic, not semantic search or a caller graph.
-
-## How a review flows
-
-```mermaid
-flowchart TD
-  G[Signed GitHub webhook] --> A[FastAPI]
-  U[Dashboard manual diff] --> A
-  A --> D[(Runs and SQL outbox)]
-  D --> Q[Dispatcher and Redis queue]
-  Q --> W[Review worker]
-  W --> V[Structured findings and validation]
-  V --> D
-  V --> C[GitHub inline comments]
-  D --> U
-```
-
-Manual reviews never post comments. The GitHub App also starts in dashboard-only mode.
-If comments are enabled, the worker checks that the PR is open and that both its base
-and head still match. Findings remain visible if posting could not be confirmed.
-
-| Configuration | Input | Purpose |
-| --- | --- | --- |
-| Plain | Pull request diff | Establish a minimal review baseline |
-| Context | Diff and bounded repository context | Supply nearby implementation details |
-| Tool | Diff, context, and Ruff diagnostics | Add static analysis evidence |
-
-Manual review supports plain or supplied context. Tool mode is part of the repository
-review pipeline. These are review configurations, not three independently trained models.
-
-## Quick start: local demo
-
-On Windows, follow the [PowerShell acceptance walkthrough](docs/local-demo-windows.md).
-
-Requires Docker with Compose. Copy `.env.example` to `.env`, generate a random token with
-`python -c "import secrets; print(secrets.token_urlsafe(32))"`, and set it as `DASHBOARD_TOKEN`.
-From a clone of this repository:
+Use Docker with Compose. On Windows, follow the [PowerShell walkthrough](docs/local-demo-windows.md). From a clone:
 
 ```sh
 cp .env.example .env
-# Edit .env and set DASHBOARD_TOKEN before starting.
-docker compose up --build
+# Set DASHBOARD_TOKEN in .env to a long random value.
+docker compose up --build -d --wait
 ```
 
-Open **http://localhost:8000**, enter your token, select **New review → Load example → Run
-review**. The review is queued and the page updates when it finishes. `REVIEW_MODE=demo`
-uses a deterministic authorization fixture rule; the UI labels this output as demo data.
-It is not an AI result and needs no model API key.
+Open <http://localhost:8000>, enter your token, then choose **New review → Load example → Run review**. The sample review enters the queue and appears in history when it finishes. Demo mode uses a deterministic rule, so it needs no GitHub App or model key.
 
-Compose starts the API/dashboard, dispatcher, RQ worker, PostgreSQL, and persistent Redis.
-The API port is bound to localhost. PostgreSQL and Redis are not exposed to the host.
-`/health` checks the HTTP process; `/ready` checks database and Redis connectivity.
+## Choose a review mode
 
-## Use a real model
+| Mode | Setup | What it does |
+| --- | --- | --- |
+| **Local demo** | Use the supplied `.env.example`. | Exercises the queue, validation, and dashboard with a labeled synthetic example. |
+| **Manual model review** | Set `REVIEW_MODE=model` and configure an OpenAI-compatible endpoint, model, and key. | Reviews a pasted diff and optional supplied context. Results stay in the dashboard. |
+| **GitHub App** | Install a read-only App on a trusted test repo and configure the HTTPS webhook. Follow the [deployment guide](docs/deployment.md#private-server-deployment). | Reviews changed lines from PR events. Dashboard-only is the default. Set `GITHUB_PUBLICATION_MODE=comment` and grant PR write access only when you want comments. |
 
-Set these in `.env`, then recreate the app services:
+GitHub-triggered reviews can use the diff alone, add bounded repository context, or add Ruff diagnostics. Those are three input configurations, not three separately trained models. The agent does not execute submitted code, apply fixes, or merge PRs.
 
-```dotenv
-REVIEW_MODE=model
-LLM_API_URL=https://api.groq.com/openai/v1/chat/completions
-LLM_MODEL=openai/gpt-oss-20b
-LLM_API_KEY=your-provider-key
+## How it works
+
+```mermaid
+flowchart LR
+    GH[Signed GitHub webhook] --> API[FastAPI]
+    UI[Manual diff] --> API
+    API --> DB[(PostgreSQL and SQL outbox)]
+    DB --> Q[Redis and RQ worker]
+    Q --> V[Review and changed-line validation]
+    V --> D[Dashboard history]
+    V -. Opt-in only .-> C[GitHub review comments]
 ```
 
-```sh
-docker compose up -d --force-recreate api worker dispatcher
-```
+The API persists the job before acknowledging it. Before posting, the worker rechecks both pull request commits and records validated findings and a receipt marker. If GitHub may have received the post but did not return a usable response, **Recheck GitHub** looks for the existing review without posting again.
 
-An OpenAI-compatible Chat Completions endpoint is supported. Provider access, limits,
-and charges are your responsibility. Configure both token prices for meaningful cost
-estimates. Empty prices mean **unconfigured**, not free inference.
+**Stack:** Python, FastAPI, React, TypeScript, PostgreSQL, Redis/RQ, Docker, and GitHub App APIs.
 
-## Connect a GitHub App
+## Verification and limits
 
-1. Create an App with **Contents: read** and **Pull requests: read** permissions. Grant pull
-   request write access only if you intend to enable comments.
-2. Subscribe to pull request events and install it on your test repository.
-3. Host the API behind HTTPS; set the webhook URL to `/webhooks/github`.
-4. Set `GITHUB_WEBHOOK_SECRET`, `GITHUB_APP_ID`, and `GITHUB_PRIVATE_KEY` in the server
-   environment. PEM keys may use escaped newlines.
-5. Open or update a PR and check the dashboard. Set `REVIEW_APPROACH` to `plain`,
-   `context`, or `tool`. When you are ready to post comments, grant write access, set
-   `GITHUB_PUBLICATION_MODE=comment`, and recreate the app services.
-
-New App runs retain bounded diffs for dashboard inspection. Historical runs without saved
-diffs link back to GitHub. The optional `Live AI review` Actions workflow runs independently
-and does **not** populate the dashboard database or use the App's durable posting ledger.
-It runs only when the repository variable `ENABLE_LIVE_REVIEW` is set to `true`. Use only
-one posting path per repo.
+- [GitHub CI](https://github.com/palashmandowara/ai-code-review-agent/actions/runs/48622765661) passed backend, browser, and Docker jobs. Coverage includes 66 backend tests, four browser scenarios, queued reviews, stale commit checks, and receipt-only retries.
+- An earlier version was tested on a private PR with a real model and GitHub App through a temporary tunnel. The updated publishing flow passed automated checks with simulated responses; its fresh live rerun is pending. There is no public hosted instance.
+- The [six-case model pilot](docs/pilot-results.md) is exploratory. The [evaluation protocol](docs/evaluation.md) distinguishes provisional line matching from human judgments of whether a finding is correct. Neither the pilot nor the synthetic development fixtures justify a general accuracy claim.
+- The dashboard uses one shared token. Review history retains submitted source, and model mode sends source to the configured provider. Use trusted repositories and review [security and data handling](docs/security.md) before connecting private code.
 
 ## Development
 
 ```sh
-python -m venv .venv
-# Activate .venv for your shell, then:
 python -m pip install -e '.[dev]'
 python -m ruff check .
 python -m pytest -q
@@ -149,118 +65,4 @@ npx playwright install chromium --only-shell
 npm run test:e2e
 ```
 
-The browser test launcher uses a disposable SQLite database, in-memory fake Redis,
-real RQ SimpleWorker/dispatcher, and demo mode. It makes no GitHub/model calls. Integration tests
-exercise signed webhook → SQL outbox → queue → worker → mocked GitHub comment → dashboard.
-Container CI separately checks real PostgreSQL and Redis when GitHub Actions can start.
-
-For frontend hot reload use `npm run dev`. Run FastAPI at port 8000 with environment
-variables exported; Vite proxies `/api` there. Local Python does not automatically read
-`.env`. Start `python -m review_agent.jobs` and `rq worker reviews --with-scheduler`
-against the same database/Redis for queued work.
-
-## Evaluation
-
-- `smoke.json` / `dev.json` / `heldout.json`: original tiny synthetic workflow fixtures.
-  Their split names do not establish a defensible held-out experiment.
-- `verified-dev.json`: 12 project-authored cases with executable behavior checks: eight
-  injected defects and four clean controls. Regenerate with
-  `python scripts/build_verified_dataset.py`. This is **development data**.
-- `pilot.json`: four adapted BugsInPy defects and two synthetic clean controls.
-  [Pilot report](docs/pilot-results.md) records the existing model results and limitations.
-
-```sh
-review-agent benchmark benchmark/datasets/verified-dev.json --approach plain > results.jsonl
-python -m review_agent.evaluation benchmark/datasets/verified-dev.json results.jsonl judgments.json --template
-# Inspect each finding and fill reviewer, verdict, rationale, and expected_index.
-python -m review_agent.evaluation benchmark/datasets/verified-dev.json results.jsonl judgments.json
-```
-
-Repeat runs for each approach with a fixed model, prompt, dataset, and `APP_GIT_SHA`.
-The numerical harness uses provisional location matching; the separate adjudicator
-requires recorded human judgments and binds them to dataset/prediction hashes. Failed
-cases are visible; the CLI exits nonzero for incomplete runs. Never report demo/oracle
-output as model performance. See [evaluation protocol](docs/evaluation.md).
-
-## Architecture and operations
-
-See [architecture](docs/architecture.md), [deployment](docs/deployment.md),
-[security](docs/security.md), and [demo guide](docs/demo.md).
-
-The dashboard uses a shared token, not multi-user accounts. Tokens remain in browser memory.
-Source code is stored in the database and sent to the configured model provider in model
-mode. Use trusted repositories, HTTPS, and restricted network access. Keep keys out of git.
-
-Tables are created additively; this release adds `manual_review_runs` and `review_outbox`
-without changing existing columns. It does not provide a general schema migration engine.
-Back up existing databases before upgrades. No cloud resources are provisioned automatically.
-
-## Engineering decisions
-
-- **Persist before acknowledging:** the run and outbox entry share a SQL transaction,
-  so a temporary queue outage does not discard an accepted review.
-- **Validate before publishing:** findings must reference added lines; duplicate findings
-  are filtered, and stale PR heads are checked again before comments are posted.
-- **Make failures visible:** queued/running/failed states, bounded retries, and explicit
-  retry controls help diagnose a run instead of hiding it behind a successful HTTP response.
-- **Separate correctness from model quality:** executable fixtures verify known defects;
-  human adjudication determines whether a model finding actually explains the defect.
-- **Keep execution bounded:** submitted repository code is not executed, context is bounded,
-  and oversized diffs are rejected or skipped explicitly.
-
-## Validation evidence
-
-The implementation was checked locally on 7 November 2026:
-
-| Check | Recorded result | Scope |
-| --- | --- | --- |
-| Python tests | 55 passed | Backend, job lifecycle, validation, evaluation, mocked integration |
-| Ruff | Passed | Python lint |
-| TypeScript/Vite | Production build passed | Frontend type checking and bundle |
-| Playwright | 3 passed | Authentication rejection, queued demo/history, mobile layout |
-| npm audit | 0 reported vulnerabilities at validation time | Installed frontend dependency graph |
-| Executable development dataset | 12 cases | 8 injected defects and 4 clean controls |
-
-These are local results, not a green remote CI badge. Compose startup, a queued demo finding,
-and history after service restart were verified locally. One real model review completed
-with a finding on the same authorization example; this is not an accuracy benchmark.
-GitHub Actions is blocked by an account billing issue. A fresh private test PR produced a
-real-model inline comment and matching dashboard record through a temporary HTTPS tunnel;
-persistent hosting remains unverified. The [evidence ledger](docs/release-status.md) tracks these gates.
-The six-case pilot is exploratory; no general accuracy percentage is claimed here.
-
-## Repository guide
-
-| Path | Contents |
-| --- | --- |
-| `review_agent/core.py` | Review prompts, structured findings, diff validation |
-| `review_agent/api.py` | Signed webhook intake and health endpoints |
-| `review_agent/jobs.py` | Outbox dispatch, worker execution, reconciliation |
-| `review_agent/github.py` | GitHub App integration and comment publication |
-| `review_agent/dashboard.py` | Authenticated history, detail, manual review, retry APIs |
-| `review_agent/evaluation.py` | Hash-bound human adjudication |
-| `frontend/` | React dashboard and browser tests |
-| `tests/` | Backend tests and executable defect fixtures |
-| `benchmark/datasets/` | Development fixtures and exploratory pilot data |
-| `docs/` | Architecture, deployment, evaluation, security, and demo guides |
-
-## Resume and interview
-
-**Visibility update:** This project repository is public. The separate GitHub App test
-repository remains private; the earlier private-repository note below predates publication.
-The live App verification used a temporary tunnel, not a persistent public deployment.
-
-**AI Code Review Agent — Python, FastAPI, React, PostgreSQL, Redis, Docker**
-
-- Built a GitHub-integrated LLM code review service with signed webhooks, structured
-  findings, changed-line validation, and inline pull request comments.
-- Developed a React/TypeScript dashboard for review history and queued manual reviews,
-  backed by a SQL outbox, Redis/RQ workers, failure recovery, and retry controls.
-- Added 55 backend tests, 3 browser checks, and an evaluation workflow with executable
-  defect fixtures and hash-bound human adjudication across three review configurations.
-
-Use these implementation claims for a portfolio project you can explain and demonstrate.
-Do not describe it as production-deployed or add accuracy/user-impact figures without
-supporting evidence. The [demo guide](docs/demo.md) provides a walkthrough. This project
-repository is public; the separate test repository is private. Use a sanitized demo to show
-the integration without exposing test data or credentials.
+[Five-minute demo guide](docs/demo.md) · [Deployment and recovery](docs/deployment.md) · [Evaluation protocol](docs/evaluation.md)

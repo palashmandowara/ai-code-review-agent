@@ -50,7 +50,8 @@ on a deployment you want to keep; that removes persistent volumes.
   to the App database. Use the GitHub App path for a unified dashboard demo.
 - **GitHub CI startup_failure with no jobs:** inspect the run page's workflow annotations
   and account/repository Actions settings. Do not interpret this as a failing pytest run.
-  For historical run `42368390146`, the owner reported an account billing issue.
+  For historical run `42368390146`, the owner reported an account billing issue. A
+  [later CI run](https://github.com/palashmandowara/ai-code-review-agent/actions/runs/48622765661) passed all three jobs.
 
 ## Upgrade
 

@@ -10,7 +10,7 @@ flowchart TD
   R --> W[Review worker]
   W --> L[LLM and static analysis]
   W --> D
-  W --> C[GitHub inline comments]
+  W -. Optional posting .-> C[GitHub inline comments]
 ```
 
 ## Reliability boundaries
@@ -21,10 +21,15 @@ crash after enqueue but before SQL acknowledgement. RQ retries failures twice, w
 second intervals. Per-run Redis locks serialize duplicate deliveries; completed runs are
 not reprocessed. A 300-second job timeout bounds each attempt.
 
-This is at-least-once processing, not a distributed exactly-once guarantee. The remote
-GitHub POST and local SQL commit are not atomic. Markers reduce duplication after uncertain
-publication, but the GitHub visibility/crash window remains. A Redis lock expires after
-330 seconds; do not increase job timeout without increasing this lease.
+Queue delivery is at least once. GitHub App reviews default to dashboard-only. For
+optional posting, the worker checks the current base and head, then stores the findings
+and an opaque marker before attempting the POST. On a timeout or crash, a retry only
+looks up that marker. It does not rerun the model or post again.
+
+The GitHub POST and SQL commit are not atomic. A run can remain unconfirmed if the attempt
+never reached GitHub or the receipt is not visible. The standalone Actions reviewer does
+not use this ledger. The per-run Redis lease is 330 seconds; keep it longer than the
+300-second job timeout.
 
 The dispatcher reconciles terminal lost/failed RQ jobs to visible failed runs. Retry is an
 explicit dashboard operation for failed runs. Persistent Redis AOF and PostgreSQL volumes
@@ -35,7 +40,7 @@ protect normal restarts; the SQL outbox preserves jobs not yet dispatched.
 All approaches share the output schema and added-line validator. `plain` sees the diff.
 `context` also sees bounded changed/related files. `tool` adds Ruff diagnostics. Context mode
 no longer runs Ruff unnecessarily. No submitted code is imported or executed by the app.
-Oversized diffs are explicitly skipped/rejected, rather than silently truncated.
+Oversized diffs are explicitly skipped or rejected, rather than silently truncated.
 
 ## Storage
 
