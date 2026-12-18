@@ -1,0 +1,62 @@
+{
+  "retained": [
+    {
+      "file": "checkout.py",
+      "symbol": "checkout._apply_discount",
+      "definition": 5,
+      "before": [
+        {
+          "kind": "registration",
+          "line": 8,
+          "registry": "handlers",
+          "key": "discount",
+          "text": "handlers = {\"discount\": _apply_discount}"
+        },
+        {
+          "kind": "indirect_call",
+          "line": 10,
+          "registry": "handlers",
+          "key": "discount",
+          "text": "return handlers[\"discount\"](estimate)"
+        }
+      ],
+      "after": [
+        {
+          "kind": "registration",
+          "line": 8,
+          "registry": "handlers",
+          "key": "discount",
+          "text": "handlers = {\"discount\": _apply_discount}"
+        },
+        {
+          "kind": "indirect_call",
+          "line": 10,
+          "registry": "handlers",
+          "key": "discount",
+          "text": "return handlers[\"discount\"](estimate)"
+        }
+      ],
+      "reason": "A local literal registry still binds this callback and an indirect call uses that key."
+    }
+  ],
+  "withheld_details": [],
+  "candidates": [
+    {
+      "id": "bcbc872d64215ec7",
+      "file": "checkout.py",
+      "symbol": "checkout._legacy_fee",
+      "definition": 2,
+      "before": [
+        {
+          "line": 9,
+          "text": "estimate = _legacy_fee(price)"
+        }
+      ],
+      "after": [],
+      "change": "--- base:checkout\n+++ head:checkout\n@@ -7,4 +7,4 @@\n \n     handlers = {\"discount\": _apply_discount}\n-    estimate = _legacy_fee(price)\n+    estimate = price + 1\n     return handlers[\"discount\"](estimate)\n",
+      "patch": "--- a/checkout.py\n+++ b/checkout.py\n@@ -1,5 +1,3 @@\n def checkout(price):\n-    def _legacy_fee(amount):\n-        return amount + 1\n \n     def _apply_discount(amount):\n",
+      "reason": "The unchanged nested helper had a direct call in the base scope and none in the head scope."
+    }
+  ],
+  "withheld": 0
+}
