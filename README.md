@@ -45,6 +45,13 @@ The API persists the job before acknowledging it. Before posting, the worker rec
 
 **Stack:** Python, FastAPI, React, TypeScript, PostgreSQL, Redis/RQ, Docker, and GitHub App APIs.
 
+## Explain a cleanup decision
+
+Run [the offline Python cleanup demo](docs/cleanup.md) on a synthetic before/after
+change. It proposes a minimal patch for a newly orphaned helper and shows why a
+separate callback registered in a local dispatch table was kept. No model key or
+GitHub access is needed.
+
 ## Verification and limits
 
 - [GitHub CI](https://github.com/palashmandowara/ai-code-review-agent/actions/runs/48622765661) passed backend, browser, and Docker jobs. Coverage includes 66 backend tests, four browser scenarios, queued reviews, stale commit checks, and receipt-only retries.

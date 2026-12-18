@@ -9,6 +9,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .cleanup import inspect_file
 from .core import review, score, validate_findings
 
 
@@ -108,6 +109,15 @@ async def benchmark(path: Path, approach: str, predictions_path: Path | None = N
     return summary
 
 
+def cleanup_source(path: Path) -> str:
+    # Bound the local read just as the portal bounds fetched source; avoid arbitrary repository execution.
+    with path.open("rb") as source:
+        raw = source.read(30_001)
+    if len(raw) > 30_000:
+        raise ValueError(f"Source exceeds 30,000 bytes: {path}")
+    return raw.decode("utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
@@ -115,6 +125,10 @@ def main():
     one.add_argument("diff", type=Path)
     one.add_argument("--approach", choices=["plain", "context", "tool"], default="plain")
     one.add_argument("--root", type=Path)
+    cleanup = sub.add_parser("cleanup", help="Compare two Python sources offline; never apply patches")
+    cleanup.add_argument("--base", type=Path, required=True)
+    cleanup.add_argument("--head", type=Path, required=True)
+    cleanup.add_argument("--path", required=True, help="Repository-relative .py path for evidence and patches")
     bench = sub.add_parser("benchmark")
     bench.add_argument("dataset", type=Path)
     bench.add_argument("--approach", choices=["plain", "context", "tool"], default="plain")
@@ -123,6 +137,12 @@ def main():
     if args.command == "review":
         findings = asyncio.run(review(args.diff.read_text(), args.approach, args.root))
         print(json.dumps([f.model_dump() for f in findings], indent=2))
+    elif args.command == "cleanup":
+        try:
+            output = inspect_file(args.path, cleanup_source(args.base), cleanup_source(args.head))
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        print(json.dumps({"retained": [], "withheld_details": [], **output}, indent=2))
     else:
         result = asyncio.run(benchmark(args.dataset, args.approach, args.predictions))
         if not result["complete"]:
