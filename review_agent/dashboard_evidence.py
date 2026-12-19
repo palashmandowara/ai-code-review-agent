@@ -41,6 +41,10 @@ async def ci_for_review(run_id: str, request: Request):
         if len(body) + len(chunk) > LIMIT:
             raise HTTPException(413, "Evidence exceeds 2 MB.")
         body.extend(chunk)
+    return analyze_bound_bundle(body, repository, number, base, head)
+
+
+def analyze_bound_bundle(body, repository, number, base, head):
     try:
         data = json.loads(body)
         if not isinstance(data, dict):

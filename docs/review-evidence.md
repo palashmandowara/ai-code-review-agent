@@ -54,3 +54,39 @@ npm run test:e2e
 ```
 
 On eight labeled synthetic cases, the naive same-head-pass-and-fail rule flagged three cases as flaky: one positive and two false positives (runner drift and missing dependency identity). The comparison engine flagged one positive, zero false positives and withheld on the missing case. These are designed fixtures, not production accuracy or a comparison against a commercial tool. One integration test generates JUnit artifacts from two actual pytest processes and checks the resulting import. Browser and API tests use a mock GitHub adapter; live installation access and real Action artifact provenance were not verified in this update.
+
+## Read evidence from GitHub Actions
+
+In a completed GitHub PR review, choose **CI Evidence → Load GitHub runs**. This lists up to 10
+recent workflow runs on the stored head SHA. A same-commit run with no PR association is labeled
+separately. **View attempts** shows up to four attempts with original GitHub links. It does not
+infer flakiness from a red and green workflow alone. Runs published only against a synthetic merge
+commit are intentionally not matched to the PR head.
+
+Enable **Actions: Read** on the existing GitHub App installation to load runs, attempts, and
+artifacts. Approve the permission change in GitHub if required. No write permissions are needed.
+The manual import still works independently.
+
+To make test-level evidence available, your trusted workflow can create `evidence.json` using the
+collector above and publish it in the same run. Include the actual repository name, PR number,
+base SHA, and head SHA; do not hardcode example values. For the relevant job:
+
+```yaml
+- name: Publish CI comparison evidence
+  uses: actions/upload-artifact@v4
+  with:
+    name: review-agent-ci-evidence
+    path: evidence.json
+    if-no-files-found: error
+```
+
+Then select **Analyze evidence artifact** on that run. The archive must contain exactly one
+`evidence.json` file at the root (max 2 MB uncompressed). The app checks both the run revision and
+the bundle's repository, PR number, and base/head against the stored review. The report links to
+the original workflow. Fields inside the bundle are supplied by the workflow, not independently
+attested. No content is extracted to disk. The installation token is never passed on to storage.
+Unknown artifact storage origins are rejected; use manual import if your installation uses an
+unsupported storage origin. Nothing is posted, rerun, or retained by this feature.
+
+References: [GitHub Actions workflow runs](https://docs.github.com/en/rest/actions/workflow-runs)
+and [artifact API and permissions](https://docs.github.com/en/rest/actions/artifacts).

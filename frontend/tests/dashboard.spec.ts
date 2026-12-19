@@ -138,6 +138,14 @@ test("GitHub PR detail binds CI imports and shows cleanup beside review", async 
   await expect(page.getByRole("alert")).toContainText("does not match");
   await upload(data);
   await expect(page.getByRole("heading", { name: "Environment changed" })).toBeVisible();
+  await page.getByRole("button", { name: "Load GitHub runs" }).click();
+  await expect(page.getByRole("link", { name: "Open run on GitHub" })).toHaveAttribute("href",
+    "https://github.com/demo/checkout/actions/runs/98");
+  await page.getByRole("button", { name: "View attempts: Checkout CI" }).click();
+  await expect(page.getByRole("link", { name: "Attempt 1" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Attempt 2" })).toBeVisible();
+  await page.getByRole("button", { name: "Analyze evidence artifact: Checkout CI" }).click();
+  await expect(page.getByRole("link", { name: "GitHub Actions run 98" })).toBeVisible();
   await page.getByRole("button", { name: "Cleanup", exact: true }).click();
   await page.getByRole("button", { name: "Inspect pinned Python sources" }).click();
   await expect(page.getByText("checkout._legacy_fee", { exact: true })).toBeVisible();

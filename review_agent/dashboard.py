@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
+from .actions_evidence import actions_for_review, artifact_for_review, attempts_for_review
 from .core import changed_lines
 from .dashboard_evidence import ci_for_review, cleanup_for_review
 from .jobs import schedule
@@ -122,3 +123,7 @@ def evidence_demo(scenario: Literal["changed", "match", "missing", "regression"]
 
 router.add_api_route("/runs/{run_id}/ci-evidence", ci_for_review, methods=["POST"])
 router.add_api_route("/runs/{run_id}/cleanup", cleanup_for_review, methods=["GET"])
+
+router.add_api_route("/runs/{run_id}/actions", actions_for_review, methods=["GET"])
+router.add_api_route("/runs/{run_id}/actions/{workflow_id}", attempts_for_review, methods=["GET"])
+router.add_api_route("/runs/{run_id}/actions/{workflow_id}/artifact", artifact_for_review, methods=["GET"])

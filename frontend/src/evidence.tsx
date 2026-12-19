@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ActionsEvidence } from "./actions-evidence";
 
 type Attempt = {
   id: string;
@@ -8,7 +9,7 @@ type Attempt = {
   failure_signature: string | null;
 };
 type Comparison = { pass: string; fail: string; missing: string[]; changed: string[] };
-type Diagnosis = {
+export type Diagnosis = {
   test: string;
   base: string | null;
   head: string;
@@ -18,6 +19,7 @@ type Diagnosis = {
   attempts: Attempt[];
   head_comparisons: Comparison[];
   comparison_count: number;
+  artifact_source?: { workflow_id: number; artifact_id: number; url: string };
 };
 type Ref = { line: number; text: string; kind?: string };
 type Symbol = {
@@ -28,7 +30,7 @@ type Cleanup = {
   candidates: Symbol[]; retained?: Symbol[]; withheld_details?: Symbol[];
   withheld: number; files_analyzed: number; skipped: number; base?: string; head?: string;
 };
-type Request = (path: string, options?: RequestInit) => Promise<any>;
+export type Request = (path: string, options?: RequestInit) => Promise<any>;
 const labels: Record<string, string> = {
   stable: "Repeated passes", flake_evidence: "Evidence of flakiness",
   environment_difference: "Environment changed", regression_evidence: "Evidence of a regression",
@@ -49,6 +51,9 @@ function CiReport({ report }: { report: Diagnosis }) {
       <h3>{labels[report.classification]}</h3>
       <p>{report.reason}</p>
       <code>{report.test}</code>
+      {report.artifact_source && <p><a href={report.artifact_source.url} target="_blank" rel="noreferrer">
+        GitHub Actions run {report.artifact_source.workflow_id}
+      </a> · artifact {report.artifact_source.artifact_id} · Workflow-supplied data</p>}
     </div>
     <p className="revision-line">Base <code>{report.base ?? "Not supplied"}</code><br />Head <code>{report.head}</code></p>
     {left && right && <div className="evidence-comparison">
@@ -186,6 +191,8 @@ export function ReviewEvidence({ request, runId }: { request: Request; runId?: s
           Inspect pinned Python sources
         </button>}
       </div>
+      {runId && view === "ci" && <ActionsEvidence request={request} runId={runId}
+        onDiagnosis={ci => {setResult(old => ({...old, ci})); setError("");}} />}
       {busy && <p role="status">Analyzing evidence…</p>}
       {error && <p role="alert" className="error">{error}</p>}
       {!busy && view === "ci" && result.ci && <CiReport key={JSON.stringify(result.ci.head_comparisons)} report={result.ci} />}

@@ -1126,3 +1126,8 @@ dd {
   .evidence-body { padding-inline: 12px; }
   .evidence-table th, .evidence-table td { padding: 6px; font-size: 0.76rem; }
 }
+.actions-evidence { margin: 18px 0; padding: 12px 14px; border: 1px solid #74839a66; border-radius: 8px; }
+.actions-evidence .actions-list { list-style: none; padding: 0; }
+.actions-list li { padding: 9px 0; border-bottom: 1px solid #74839a66; }
+.actions-list .evidence-switch { align-items: center; margin: 8px 0 4px; }
+.actions-evidence a, .evidence-verdict a { text-decoration: underline; text-underline-offset: 3px; }
