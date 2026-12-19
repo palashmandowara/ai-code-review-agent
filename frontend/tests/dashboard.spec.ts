@@ -90,3 +90,56 @@ test("an unconfirmed GitHub post has a receipt-only recheck", async ({ page }) =
   await expect(page.getByText("GitHub posting confirmed")).toBeVisible();
   expect(checks).toBe(1);
 });
+
+test("evidence lab compares reruns and exports only the orphan patch", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByLabel("Dashboard access token").fill("browser-test-token");
+  await page.getByRole("button", { name: "Connect workspace" }).click();
+  await page.getByRole("button", { name: "Evidence lab" }).click();
+  await page.getByRole("button", { name: "Analyze sample" }).click();
+  await expect(page.getByRole("heading", { name: "Environment changed" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Runner image/ })).toContainText("Changed");
+  await page.getByLabel("Scenario").selectOption("missing");
+  await page.getByRole("button", { name: "Analyze sample" }).click();
+  await expect(page.getByRole("heading", { name: "Not enough evidence" })).toBeVisible();
+  await page.getByRole("button", { name: "Cleanup", exact: true }).click();
+  await page.getByText("checkout._legacy_fee", { exact: true }).click();
+  await page.getByText("Preview proposed patch").click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download patch" }).click();
+  expect((await download).suggestedFilename()).toBe("review-agent-cleanup.patch");
+  await page.getByText("checkout._apply_discount", { exact: true }).click();
+  await expect(page.getByText(/A local literal registry still binds this callback/)).toBeVisible();
+  expect(await page.getByRole("button", { name: "Download patch" }).count()).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+});
+
+test("GitHub PR detail binds CI imports and shows cleanup beside review", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Dashboard access token").fill("browser-test-token");
+  await page.getByRole("button", { name: "Connect workspace" }).click();
+  await page.getByRole("button", { name: "Open demo/checkout #22", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Changed code" })).toBeVisible();
+  const environment = { runner: "image-one", runtime: "python", dependencies: "lock",
+    workflow: "ci-v1", executor: "pytest" };
+  const data = { schema: 1, test: "test_checkout::test_fee", repository: "demo/checkout", pr_number: 22,
+    head: "b".repeat(40), base: "a".repeat(40), attempts: [
+      { id: "a", commit: "b".repeat(40), outcome: "fail", environment },
+      { id: "b", commit: "b".repeat(40), outcome: "pass", environment: {...environment, runner: "image-two"} },
+    ] };
+  const upload = async (value: object) => {
+    await page.getByLabel("CI evidence JSON").setInputFiles({
+      name: "evidence.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(value)),
+    });
+    await page.getByRole("button", { name: "Compare runs" }).click();
+  };
+  await upload({...data, pr_number: 23});
+  await expect(page.getByRole("alert")).toContainText("does not match");
+  await upload(data);
+  await expect(page.getByRole("heading", { name: "Environment changed" })).toBeVisible();
+  await page.getByRole("button", { name: "Cleanup", exact: true }).click();
+  await page.getByRole("button", { name: "Inspect pinned Python sources" }).click();
+  await expect(page.getByText("checkout._legacy_fee", { exact: true })).toBeVisible();
+  await expect(page.getByText("checkout._apply_discount", { exact: true })).toBeVisible();
+});

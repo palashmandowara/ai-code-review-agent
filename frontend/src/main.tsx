@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import "./style.css";
+import { ReviewEvidence } from "./evidence";
 
 type Finding = {
   file_path: string;
@@ -221,6 +222,13 @@ function App() {
             New review
           </button>
           <button
+            className={page === "evidence" ? "active" : ""}
+            onClick={() => navigate("evidence")}
+          >
+            <Activity size={18} />
+            Evidence lab
+          </button>
+          <button
             className={page === "benchmark" ? "active" : ""}
             onClick={() => navigate("benchmark")}
           >
@@ -256,7 +264,9 @@ function App() {
             Workspace <ChevronRight size={13} />{" "}
             {page === "benchmark"
               ? "Benchmarks"
-              : page === "new"
+              : page === "evidence"
+                ? "Evidence lab"
+                : page === "new"
                 ? "New review"
                 : page === "detail"
                   ? "Review details"
@@ -699,6 +709,7 @@ function App() {
                   </form>
                 </>
               )}
+              {page === "evidence" && <ReviewEvidence request={api} />}
               {page === "detail" && selected && (
                 <>
                   <button
@@ -848,6 +859,9 @@ function App() {
                   </div>
                 </>
               )}
+              {page === "detail" && selected?.source === "github" && selected.status === "completed" &&
+                typeof selected.metadata.base_sha === "string" &&
+                <ReviewEvidence key={selected.id} request={api} runId={selected.id} />}
               {page === "benchmark" && (
                 <>
                   <div className="page-heading">

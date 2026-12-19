@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "test": "checkout::test_fee",
+  "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "attempts": [
+    {
+      "id": "attempt-1",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "outcome": "fail",
+      "environment": {
+        "runner": "ubuntu-image-22.04.8",
+        "runtime": "Python 3.11.9",
+        "dependencies": "pricing-lock-v1",
+        "workflow": "checkout-tests-v1",
+        "executor": "pytest-default"
+      },
+      "failure_signature": "fee-mismatch"
+    },
+    {
+      "id": "attempt-2",
+      "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "outcome": "pass",
+      "environment": {
+        "runner": "ubuntu-image-22.04.9",
+        "runtime": "Python 3.11.9",
+        "dependencies": "pricing-lock-v1",
+        "workflow": "checkout-tests-v1",
+        "executor": "pytest-default"
+      },
+      "failure_signature": null
+    }
+  ],
+  "repository": "demo/checkout",
+  "pr_number": 22
+}

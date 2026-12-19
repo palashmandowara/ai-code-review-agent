@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from .core import changed_lines
+from .dashboard_evidence import ci_for_review, cleanup_for_review
 from .jobs import schedule
 from .storage import ManualRun, ReviewRun, session_factory
 
@@ -110,3 +111,14 @@ def retry(run_id: str):
         schedule(db, item["source"], run.id)
         db.commit()
         return serialize(run)
+
+
+@router.get("/evidence/demo")
+def evidence_demo(scenario: Literal["changed", "match", "missing", "regression"] = "changed"):
+    from .evidence_demo import demo
+
+    return demo(scenario)
+
+
+router.add_api_route("/runs/{run_id}/ci-evidence", ci_for_review, methods=["POST"])
+router.add_api_route("/runs/{run_id}/cleanup", cleanup_for_review, methods=["GET"])

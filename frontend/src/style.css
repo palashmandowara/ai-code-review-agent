@@ -1096,3 +1096,33 @@ dd {
     font-size: 12px;
   }
 }
+
+/* Review evidence: release diagnostics in the existing workspace. */
+.review-evidence { margin-block: 22px; min-width: 0; }
+.evidence-body { padding: 0 20px 22px; overflow-wrap: anywhere; }
+.evidence-body h3 { margin: 17px 0 8px; }
+.evidence-body p, .evidence-body small { line-height: 1.55; }
+.evidence-switch, .evidence-controls { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; margin: 16px 0; }
+.evidence-switch button[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -2px; }
+.evidence-label { display: grid; gap: 5px; min-width: 0; max-width: 100%; }
+.evidence-label select, .evidence-label input { max-width: 100%; }
+.evidence-controls small { flex-basis: 100%; }
+.evidence-verdict { border: 1px solid #74839a; border-radius: 12px; padding: 13px 16px; }
+.evidence-verdict h3 { margin-top: 0; }
+.evidence-table { overflow: auto; max-width: 100%; margin-block: 12px; }
+.evidence-table table { width: 100%; text-align: left; border-collapse: collapse; }
+.evidence-table th, .evidence-table td { padding: 8px 10px; border-bottom: 1px solid #74839a66; }
+.evidence-table td { overflow-wrap: anywhere; }
+.evidence-highlight { text-decoration: underline; text-underline-offset: 3px; }
+.review-evidence details { margin-block: 10px; padding-inline-start: 6px; }
+.review-evidence summary { cursor: pointer; }
+.review-evidence pre { overflow: auto; max-width: 100%; padding: 10px; border: 1px solid #74839a66; border-radius: 6px; }
+.review-evidence :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.attempts dl { margin-top: 5px; }
+.attempts dl div { display: flex; flex-wrap: wrap; gap: 5px; }
+.attempts dd { margin: 0; }
+.attempts dt::after { content: ":"; }
+@media (max-width: 550px) {
+  .evidence-body { padding-inline: 12px; }
+  .evidence-table th, .evidence-table td { padding: 6px; font-size: 0.76rem; }
+}

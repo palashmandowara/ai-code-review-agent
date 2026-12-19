@@ -73,3 +73,8 @@ npm run test:e2e
 ```
 
 [Five-minute demo guide](docs/demo.md) · [Deployment and recovery](docs/deployment.md) · [Evaluation protocol](docs/evaluation.md)
+
+## Review Evidence dashboard
+
+Inspect revision-bound CI evidence and conservative Python cleanup suggestions
+alongside the ordinary review. Start with the [local evidence walkthrough](docs/review-evidence.md).
